@@ -1,3 +1,7 @@
+# Untracked or private includes; missing on other machines is fine.
+Include ~/.ssh/config_clifton
+Include ~/.ssh/config_bristol
+
 Host github.com
   AddKeysToAgent yes
   UseKeychain yes
