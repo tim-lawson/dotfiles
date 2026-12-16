@@ -59,6 +59,15 @@ if [ ! -e ~/.config/beets/secrets.yaml ]; then
 fi
 chmod 600 ~/.config/beets/secrets.yaml
 
+# Google Drive -> Media HDD, nightly. Copied rather than linked: launchd doesn't
+# reliably load symlinked agents. bootout first so a re-run picks up changes.
+agent=~/Library/LaunchAgents/local.gdrive.backup.plist
+sed -e "s|@DOTFILES@|$DOTFILES|g" -e "s|@HOME@|$HOME|g" \
+    "$DOTFILES/gdrive/local.gdrive.backup.plist" > "$agent"
+launchctl bootout "gui/$(id -u)" "$agent" 2>/dev/null || true
+launchctl bootstrap "gui/$(id -u)" "$agent"
+link "$DOTFILES/gdrive/gdrive-backup" ~/.local/bin/gdrive-backup
+
 uv tool install --python 3.12 \
     --constraints "$DOTFILES/beets/constraints.txt" \
     --with-requirements "$DOTFILES/beets/plugins.txt" \
@@ -78,4 +87,7 @@ dotfiles: installed. Remaining manual steps:
   3. yabai --start-service && skhd --start-service
 
   4. ssh-keygen -t ed25519
+
+  5. Sign in to Google Drive for the nightly backup (opens a browser):
+     rclone config create gdrive drive scope=drive.readonly
 EOF

@@ -1,0 +1,45 @@
+#!/bin/bash
+# Copy Google Drive to the Media HDD. Additive: nothing on the HDD is ever
+# deleted, and a file that changed in Drive has its old HDD copy moved to
+# changed/<timestamp>/ rather than overwritten.
+#
+#   gdrive-backup            run it
+#   gdrive-backup --dry-run  show what would be copied
+#
+# Extra arguments go to rclone. Needs an rclone remote called "gdrive"
+# (read-only scope): rclone config create gdrive drive scope=drive.readonly
+set -euo pipefail
+
+: "${GDRIVE_REMOTE:=gdrive:}"
+: "${GDRIVE_VOLUME:=/Volumes/Media}"
+: "${GDRIVE_DEST:=$GDRIVE_VOLUME/gdrive}"
+
+RCLONE=rclone
+for p in /opt/homebrew/bin/rclone /usr/local/bin/rclone; do
+    [ -x "$p" ] && RCLONE=$p && break
+done
+
+echo "== $(date '+%F %T') gdrive-backup"
+
+# A missing mount point would otherwise be created on the boot disk.
+if ! /sbin/mount | grep -q " on $GDRIVE_VOLUME ("; then
+    echo "$GDRIVE_VOLUME not mounted, skipping"
+    exit 0
+fi
+
+if ! "$RCLONE" listremotes | grep -qx "${GDRIVE_REMOTE%%:*}:"; then
+    echo "no rclone remote ${GDRIVE_REMOTE%%:*}: - run: rclone config create gdrive drive scope=drive.readonly" >&2
+    exit 1
+fi
+
+# --drive-skip-shortcuts: shortcuts would duplicate their targets.
+# Docs/Sheets/Slides export as Office files; drawings fall through to pdf.
+exec "$RCLONE" copy "$GDRIVE_REMOTE" "$GDRIVE_DEST/current" \
+    --backup-dir "$GDRIVE_DEST/changed/$(date +%Y-%m-%dT%H%M%S)" \
+    --drive-export-formats docx,xlsx,pptx,pdf \
+    --drive-skip-shortcuts \
+    --drive-acknowledge-abuse \
+    --exclude '._*' \
+    --stats 0 --stats-log-level NOTICE \
+    --verbose \
+    "$@"

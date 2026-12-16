@@ -35,6 +35,21 @@ The binaries land in `/Library/TeX/texbin`, which `path_helper` adds from
 come back on the next import. `RICOH_CARD`, `RICOH_JPG` and `RICOH_ARCHIVE`
 override the paths.
 
+## gdrive
+
+`gdrive/gdrive-backup` copies Google Drive to `/Volumes/Media/gdrive/current`
+with rclone; a launchd agent runs it nightly at 03:15 (log:
+`~/Library/Logs/gdrive-backup.log`). It's additive: deletions in Drive are not
+propagated, and when a file changes its old copy moves to
+`gdrive/changed/<timestamp>/` instead of being overwritten. Docs, Sheets and
+Slides are exported as docx/xlsx/pptx; shortcuts are skipped. It exits quietly
+if Media isn't mounted, so nothing lands on the boot disk.
+
+The remote is read-only (`scope=drive.readonly`); its OAuth token lives in
+`~/.config/rclone/rclone.conf`, untracked. `gdrive-backup --dry-run` previews;
+other arguments go to rclone. `launchctl kickstart gui/$(id -u)/local.gdrive.backup`
+runs the agent now.
+
 ## beets
 
 One uv tool env: beets plus `beets/plugins.txt`, pinned in
