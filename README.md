@@ -46,7 +46,11 @@ Slides are exported as docx/xlsx/pptx; shortcuts are skipped. It exits quietly
 if Media isn't mounted, so nothing lands on the boot disk.
 
 The remote is read-only (`scope=drive.readonly`); its OAuth token lives in
-`~/.config/rclone/rclone.conf`, untracked. `gdrive-backup --dry-run` previews;
+`~/.config/rclone/rclone.conf`, untracked, with a personal OAuth client (rclone's
+shared one hits Google's sign-in rate limit). That client is in Testing, which
+Google won't publish without verification, so the token expires every 7 days:
+the script then posts a notification to run `rclone config reconnect gdrive:`.
+It also notifies on any other failed run. `gdrive-backup --dry-run` previews;
 other arguments go to rclone. `launchctl kickstart gui/$(id -u)/local.gdrive.backup`
 runs the agent now.
 

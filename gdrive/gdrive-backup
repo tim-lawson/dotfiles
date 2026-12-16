@@ -32,9 +32,26 @@ if ! "$RCLONE" listremotes | grep -qx "${GDRIVE_REMOTE%%:*}:"; then
     exit 1
 fi
 
+notify() {
+    echo "$1" >&2
+    /usr/bin/osascript -e "display notification \"$1\" with title \"Google Drive backup\"" || true
+}
+
+# The OAuth app is in Testing, so Google expires the sign-in every 7 days.
+if ! auth=$("$RCLONE" lsf --max-depth 1 --files-only "$GDRIVE_REMOTE" 2>&1 >/dev/null); then
+    if grep -qiE 'invalid_grant|expired|revoked|unauthori[sz]ed' <<<"$auth"; then
+        notify "Sign-in expired. Run: rclone config reconnect ${GDRIVE_REMOTE%%:*}:"
+    else
+        notify "Couldn't reach Google Drive. See ~/Library/Logs/gdrive-backup.log"
+    fi
+    echo "$auth" >&2
+    exit 1
+fi
+
 # --drive-skip-shortcuts: shortcuts would duplicate their targets.
 # Docs/Sheets/Slides export as Office files; drawings fall through to pdf.
-exec "$RCLONE" copy "$GDRIVE_REMOTE" "$GDRIVE_DEST/current" \
+rc=0
+"$RCLONE" copy "$GDRIVE_REMOTE" "$GDRIVE_DEST/current" \
     --backup-dir "$GDRIVE_DEST/changed/$(date +%Y-%m-%dT%H%M%S)" \
     --drive-export-formats docx,xlsx,pptx,pdf \
     --drive-skip-shortcuts \
@@ -42,4 +59,6 @@ exec "$RCLONE" copy "$GDRIVE_REMOTE" "$GDRIVE_DEST/current" \
     --exclude '._*' \
     --stats 0 --stats-log-level NOTICE \
     --verbose \
-    "$@"
+    "$@" || rc=$?
+(( rc == 0 )) || notify "Backup failed (rclone exit $rc). See ~/Library/Logs/gdrive-backup.log"
+exit $rc
